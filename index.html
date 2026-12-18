@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en-AU">
 <head>
-<meta charset="utf-8"><meta name="robots" content="noindex">
+<meta charset="utf-8"><meta name="robots" content="noindex"><meta name="planmetric-build" content="99baf2c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Calibrate floor plan images, measure lengths and areas, and export annotated plans and measurement reports.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Crect%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22%2310252e%22%2F%3E%3Cpath%20fill%3D%22%2369E2C3%22%20fill-rule%3D%22evenodd%22%20d%3D%22M2%202h32v23H16v9H2V2Zm5%205v8h6v5H7v9h4v-9h18V7H19v9h-5V7H7Z%22%2F%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M21%2029h13v5H21z%22%2F%3E%3C%2Fsvg%3E">
@@ -140,6 +140,13 @@ button:disabled{pointer-events:none;opacity:.37}
 .icon{width:36px;height:36px;flex:none}
 .btn{border:1px solid var(--edge);background:var(--paper);font-size:.9rem;font-weight:600;height:40px;padding:0 16px}
 .primary{background:var(--accent);border-color:transparent;color:var(--paper)}
+/* A link styled as a button, such as Open email, which hands a mailto address to the browser. */
+a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:inherit;border-radius:8px;white-space:nowrap}
+a.btn.primary{color:var(--paper)}
+a.btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.feedbackLine{background:var(--soft);border-radius:10px;padding:8px 12px}
+.feedbackLine .link{min-height:32px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+#feedbackText{width:100%;box-sizing:border-box;margin-top:4px;font-size:.8rem}
 .primary:hover{background:color-mix(in srgb,var(--accent) 85%,var(--ink))}
 .link,#backup{font-size:.86rem;font-weight:650;color:var(--accent)}
 .row,header,.brand{display:flex;align-items:center}
@@ -809,7 +816,7 @@ td .mark{vertical-align:middle;margin-right:7px}
   <span id="sample">Sample</span>
   <div class="spacer"></div>
   <button id="theme" class="plain icon" aria-label="Switch to dark mode" title="Switch to dark mode"><i data-i="moon"></i></button>
-  <button id="help" class="plain icon" title="Help and keyboard shortcuts" aria-label="Help and keyboard shortcuts"><i data-i="help"></i></button>
+  <button id="help" class="plain icon" title="Help, shortcuts and feedback" aria-label="Help, shortcuts and feedback"><i data-i="help"></i></button>
   <div class="divider actions"></div>
   <button id="import" aria-label="Import plan" class="btn" title="Import a floor plan or open a project"><i data-i="upload"></i><span>Import plan</span></button>
   <button id="sketch" aria-label="Laser sketch" class="btn" title="Sketch an outline from laser readings"><i data-i="perimeter"></i><span>Laser sketch</span><b class="countBadge" aria-hidden="true" hidden></b></button>
@@ -2919,14 +2926,59 @@ window.addEventListener('drop',e=>{
 $('#import').onclick=importDialog;
 $('#export').onclick=exportMenu;
 $('#backup').onclick=backup;
-$('#help').onclick=()=>dialog('Measurement guide',
+$('#help').onclick=()=>{dialog('Measurement guide',
+  '<p class="feedbackLine">Testing PlanMetric? Tell us what works and what gets in the way. <button class="plain link" id="helpFeedbackTop" type="button">Send feedback</button></p>'+
   '<p><b>1. Import a plan</b><br>Choose an image, drop a file or paste a screenshot. Each project supports one image and multiple layers.</p>'+
   '<p><b>2. Calibrate the scale (C)</b><br>Select both ends of a known length and enter its actual value. Drag the title bar or collapse the window to see the plan. Double-click the title to centre it. Use the 0–4 m bar for the sample floor plan. Switch to the Site plan layer and calibrate it separately. Even a screenshot marked 1:100 needs a known length.</p>'+
   '<p><b>3. Measure length (L) or area (A)</b><br>For length, select two points. For area, trace each corner, then select the first point or Finish. Hold Shift to draw horizontally or vertically. Right-click to undo a point. Press Esc to exit.</p><p><b>Dwelling area</b><br>Trace each enclosed storey along the outer edge of the thick external wall line. This already includes the full thickness of internal and external walls. Exclude voids, porches, decks, balconies, garages, carports and other ancillary structures. Check what the printed area includes before comparing figures.</p>'+
   '<p><b>4. Edit and export</b><br>Press V to move corners or labels. Drag a midpoint to add a corner, or right-click a corner to remove it. Scroll or pinch to zoom. Hold Space and drag to pan. Press F to fit the plan, Ctrl+Z to undo or Ctrl+S to download the project. Use Export for reports, annotated plans and CSV files.</p>'+
   '<p><b>5. Sketch from laser readings</b><br>Select Laser sketch beside Import plan. Type each wall length in metres and tap its direction, working around from any corner back to the start. The sketch saves with the project, and area appears only once the outline closes.</p>'+
   '<p><b>6. Fill in the inspection form</b><br>Select Inspection form beside Export report, or Form at the bottom of a phone screen. Tap each option that applies, as you would circle it on paper. Entries save in this browser as you go. Report · PDF / HTML prints the form first, then the laser sketch and each measured layer.</p>'+
-  '<p>Totals include hidden measurements and count overlapping areas twice. Check the scale against another known length. This browser keeps only the current project, and switching to another deletes it. Download the JSON file to keep a project, and before clearing browser data.</p>','Done',()=>{});
+  '<p>Totals include hidden measurements and count overlapping areas twice. Check the scale against another known length. This browser keeps only the current project, and switching to another deletes it. Download the JSON file to keep a project, and before clearing browser data.</p>','Done',()=>{},
+  '<button class="btn" id="helpFeedback" type="button">Send feedback</button>');
+  $('#helpFeedback').onclick=$('#helpFeedbackTop').onclick=feedbackDialog;
+};
+
+/* Feedback. The tester's own email app opens with a short template, and nothing is sent until they press
+   Send there. The template adds the build, browser, screen and how much the project holds, never its title,
+   plan, notes, sketch readings or form entries, because the project may belong to a client. */
+const FEEDBACK_EMAIL='samn@valueit.com.au';
+function feedbackText(){
+  const build=document.querySelector('meta[name="planmetric-build"]')?.content||'local copy';
+  const items=model.layers.reduce((n,g)=>n+g.items.length,0),readings=model.sketch?.readings.length||0;
+  const answers=model.inspection?Inspection.answered(model.inspection):0;
+  return ['What were you trying to do?','','','What happened? Attach a screenshot if it helps, without client details.','','',
+    'What did you expect instead?','','','What would make PlanMetric more useful for inspections?','','','---',
+    'Build: '+build,'Browser: '+navigator.userAgent,
+    'Screen: '+screen.width+' × '+screen.height+', window '+innerWidth+' × '+innerHeight+', '+(document.documentElement.dataset.theme||'light')+' theme',
+    'Project: '+(model.sample?'sample':'own plan')+', '+model.layers.length+' layer'+(model.layers.length===1?'':'s')+', '+items+' measurement'+(items===1?'':'s')+', '+
+      readings+' laser reading'+(readings===1?'':'s')+', '+answers+' form entr'+(answers===1?'y':'ies')].join('\r\n');
+}
+function feedbackLink(body){
+  return 'mailto:'+FEEDBACK_EMAIL+'?subject='+encodeURIComponent('PlanMetric feedback')+'&body='+encodeURIComponent(body);
+}
+function feedbackDialog(){
+  const body=feedbackText();
+  dialog('Send feedback',
+    '<p>Tell us what worked, what got in the way and what you expected. Open email starts a message to '+esc(FEEDBACK_EMAIL)+' with a short template. Nothing is sent until you press Send.</p>'+
+    '<p>The template adds your browser, screen size and how many measurements the project has. It leaves out the project name, plan, notes, sketch and form entries. Attach a screenshot only if it shows no client details.</p>'+
+    '<p>If no email app opens, select Copy template and paste it into an email to '+esc(FEEDBACK_EMAIL)+'.</p>','',null,
+    '<button class="btn" id="copyFeedback" type="button">'+ic('copy',18)+'Copy template</button><a class="btn primary" id="mailFeedback" href="'+esc(feedbackLink(body))+'">Open email</a>');
+  const text='To: '+FEEDBACK_EMAIL+'\r\nSubject: PlanMetric feedback\r\n\r\n'+body,done=()=>notify('Copied the feedback template. Paste it into an email to '+FEEDBACK_EMAIL+'.',4500);
+  // Some browsers refuse the clipboard API, for example in an embedded view. The template then appears
+  // selected in the dialog, and the older copy command or Ctrl+C copies it.
+  const fallback=()=>{
+    let area=$('#feedbackText');
+    if(!area){
+      area=document.createElement('textarea');area.id='feedbackText';area.readOnly=true;area.rows=8;area.value=text;
+      area.setAttribute('aria-label','Feedback template');modal.querySelector('.error').before(area);
+    }
+    area.focus();area.select();
+    let copied=false;try{copied=document.execCommand('copy')}catch{}
+    if(copied)done();else notify('Press Ctrl+C to copy the selected template, then paste it into an email to '+FEEDBACK_EMAIL+'.',6000);
+  };
+  $('#copyFeedback').onclick=()=>(navigator.clipboard?.writeText?navigator.clipboard.writeText(text):Promise.reject()).then(done,fallback);
+}
 
 /* Inspection form. Inspection in inspection.js holds the template, checks entries and prints the report
    sheet. Entries save with the project as they are made, and closing the form adds one undo step. */
