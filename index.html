@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en-AU">
 <head>
-<meta charset="utf-8"><meta name="robots" content="noindex"><meta name="planmetric-build" content="738f90b">
+<meta charset="utf-8"><meta name="robots" content="noindex"><meta name="planmetric-build" content="bd81db4">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Calibrate floor plan images, measure lengths and areas, and export annotated plans and measurement reports.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Crect%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22%2310252e%22%2F%3E%3Cpath%20fill%3D%22%2369E2C3%22%20fill-rule%3D%22evenodd%22%20d%3D%22M2%202h32v23H16v9H2V2Zm5%205v8h6v5H7v9h4v-9h18V7H19v9h-5V7H7Z%22%2F%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M21%2029h13v5H21z%22%2F%3E%3C%2Fsvg%3E">
@@ -405,7 +405,9 @@ dialog.sketch h2{margin-bottom:4px}
 .sketchPlot .corner.active{cursor:grabbing}
 .sketchPlot .reach{fill:transparent;touch-action:none}
 .sketchPlot .knob{fill:var(--paper);stroke:var(--accent);stroke-width:2.6}
+.sketchPlot .dot{fill:var(--accent);pointer-events:none}
 .sketchPlot .corner:hover .knob,.sketchPlot .corner.active .knob{fill:var(--accent)}
+.sketchPlot .corner:hover .dot,.sketchPlot .corner.active .dot{fill:var(--paper)}
 .sketchPlot .corner:focus-visible .reach{stroke:var(--accent);stroke-width:2;r:13px}
 .sketchShape{display:flex;align-items:center;gap:12px;margin-top:10px}
 .sketchShape .btn{flex:none}
@@ -1126,12 +1128,20 @@ const Sketch = (() => {
     const p = at(1), q = at(-1), far = c => Math.hypot(c.x-near.x,c.y-near.y);
     return far(p)<=far(q) ? p : q;
   }
-  // Corner i ends reading i. An outline that closes, or would close by sharing its gap, is linked: its end
-  // stays where it is. Three linked walls have only one shape.
+  // Corner i ends reading i, and corner 0 is the start. An outline that closes, or would close by sharing its
+  // gap, is linked: its start and end move together. Three linked walls have only one shape.
   function corners(readings) {
     const n = readings.length, p = vertices(readings), traced = readings.reduce((s,r)=>s+r.metres,0);
     const linked = n>2 && Math.hypot(p[n].x,p[n].y)<=Math.max(CLOSE_TOLERANCE_M,traced/CLOSE_LIMIT);
-    return {linked,corners:linked&&n<4?[]:readings.map((r,i)=>i+1).slice(0,linked?n-1:n)};
+    const list = readings.map((r,i)=>i+1).slice(0,linked?n-1:n);
+    return {linked,corners:linked&&n<4?[]:n>1?[0,...list]:list};
+  }
+  // Turn a reading by hand. Back at the direction first entered, it is as measured again.
+  function turnTo(r,bearing) {
+    const b = tidy(bearing);
+    if(Math.abs(b-r.bearing)<1e-9) return r;
+    const moved = edit(r,r.metres,b);
+    return b===r.entered.bearing ? moved : {...moved,turned:true};
   }
   // Move corner i towards a point. Returns new readings, or null when nothing can move.
   // - Linked: the wall before the corner turns and the next two follow, so every other corner stays put. The
@@ -1139,10 +1149,22 @@ const Sketch = (() => {
   // - Open, at the end: the last two walls fold so the end follows the pointer. Within `reach` metres it
   //   meets the start exactly.
   // - Open, at another corner: the wall before it turns and later walls keep their directions.
+  // - At the start: the same rules from another viewpoint. A linked outline is read from its last wall, and an
+  //   open one backwards, so the first two walls fold. Vertices always begin at the start, so afterwards the
+  //   other corners shift. Corner 2 never moves with the start, so a drawing can be lined up on it.
   // With `snap`, a turned wall catches the compass points and the direction first entered, else whole tenths.
   function shape(readings,i,target,{snap=false,reach=0}={}) {
     const {linked,corners:free} = corners(readings), n = readings.length, p = vertices(readings);
     if(!free.includes(i)) return null;
+    if(i===0 && linked) {
+      const moved = shape([readings[n-1],...readings.slice(0,-1)],1,{x:target.x+p[n].x-p[n-1].x,y:target.y+p[n].y-p[n-1].y},{snap,reach});
+      return moved && [...moved.slice(1),moved[0]];
+    }
+    if(i===0) {
+      const back = readings.map(r=>({...r,bearing:normal(r.bearing+180)})).reverse();
+      const moved = shape(back,n,{x:target.x-p[n].x,y:target.y-p[n].y},{snap,reach});
+      return moved && readings.map((r,j)=>moved[n-1-j]===back[n-1-j] ? r : turnTo(r,moved[n-1-j].bearing+180));
+    }
     const L = readings.map(r=>r.metres), way = {};
     const pull = (b,first) => {
       if(!snap) return b;
@@ -1189,12 +1211,7 @@ const Sketch = (() => {
         way[back?i-2:i+1] = back?from(stay,best.joint):from(best.joint,stay);
       }
     }
-    return readings.map((r,j)=>{
-      const b = j in way ? tidy(way[j]) : r.bearing;
-      if(Math.abs(b-r.bearing)<1e-9) return r;
-      const moved = edit(r,r.metres,b);
-      return b===r.entered.bearing ? moved : {...moved,turned:true};
-    });
+    return readings.map((r,j)=>j in way ? turnTo(r,way[j]) : r);
   }
 
   // Identifies the exact readings a closing adjustment was approved for. Any change voids the approval.
@@ -3253,7 +3270,7 @@ let sketchChecking=false;
 // An id still finds its row after an undo or another change. Both clear each time the dialog opens.
 let sketchTurning=null,sketchInserting=null;
 // Corner handles show while "Adjust corners" is on. sketchMove holds a move in progress: the corner, the readings
-// before it and the frame, which stays still so the corner follows the pointer. sketchFrame is the last one drawn.
+// before it, the frame it began in and the frame to draw with. sketchFrame is the last one drawn.
 let sketchShaping=false,sketchMove=null,sketchFrame=null;
 const sketchIndex=key=>key==null?-1:sketch.readings.findIndex(r=>r.id===key);
 let sketchTimer=0;
@@ -3312,7 +3329,7 @@ function fitSketch(pts,W,H){
   const k=Math.min((W-2*pad)/Math.max(maxX-minX,1e-9),(H-2*pad)/Math.max(maxY-minY,1e-9),(W-2*pad));
   return {k,ox:(W-(maxX-minX)*k)/2-minX*k,oy:(H-(maxY-minY)*k)/2-minY*k};
 }
-function sketchPlot(view,W=320,H=240,{mark=-1,corners=[],active=0,frame}={}){
+function sketchPlot(view,W=320,H=240,{mark=-1,corners=[],active=-1,frame}={}){
   const result=view.shown,pts=result.points,{k,ox,oy}=frame||fitSketch(pts,W,H);
   const at=p=>[pretty(p.x*k+ox,2),pretty(p.y*k+oy,2)];
   const line=p=>p.map(q=>at(q).join(',')).join(' ');
@@ -3346,7 +3363,8 @@ function sketchPlot(view,W=320,H=240,{mark=-1,corners=[],active=0,frame}={}){
   // The clear ring is the touch target. Each handle also takes the arrow keys.
   for(const i of corners){
     const [x,y]=at(pts[i]);
-    svg+='<g class="corner'+(i===active?' active':'')+'" data-corner="'+i+'" tabindex="0" role="button" aria-label="Corner '+i+'. Move with the arrow keys"><circle class="reach" cx="'+x+'" cy="'+y+'" r="22"/><circle class="knob" cx="'+x+'" cy="'+y+'" r="7"/></g>';
+    // A dot keeps the start recognisable under its handle.
+    svg+='<g class="corner'+(i===active?' active':'')+'" data-corner="'+i+'" tabindex="0" role="button" aria-label="'+(i?'Corner '+i:'Start corner')+'. Move with the arrow keys"><circle class="reach" cx="'+x+'" cy="'+y+'" r="22"/><circle class="knob" cx="'+x+'" cy="'+y+'" r="7"/>'+(i?'':'<circle class="dot" cx="'+x+'" cy="'+y+'" r="3"/>')+'</g>';
   }
   return svg;
 }
@@ -3574,42 +3592,49 @@ function sketchShapeHint(){
   const {linked,corners}=Sketch.corners(sketch.readings);
   return !corners.length?'Three walls of fixed length have only one shape.'
     :linked?'Drag a corner to turn the walls beside it. Lengths stay as entered and the outline stays closed.'
-    :'Drag a corner to turn the wall before it, or drag the end onto the start. Lengths stay as entered.';
+    :'Drag a corner to turn the wall before it, or bring the end and the start together. Lengths stay as entered.';
 }
 // Corner moves, by pointer or arrow keys. The plot follows live. The whole move becomes one change when it
 // ends, so it takes one undo step, and Esc puts the corner back.
 function startMove(corner){
-  sketchMove={corner,before:sketch.readings,frame:sketchFrame};
+  sketchMove={corner,before:sketch.readings,base:sketchFrame,frame:sketchFrame};
 }
 function moveCorner(readings,target,options){
   const next=Sketch.shape(readings,sketchMove.corner,target,options);
   if(!next)return;
   sketch.readings=next;
-  const view=sketchView(),wall=next[sketchMove.corner-1];
+  // Positions are measured from the start, so when the start moves, the drawing is lined up on corner 2.
+  if(!sketchMove.corner){
+    const {before,base}=sketchMove,was=Sketch.vertices(before)[2],now=Sketch.vertices(next)[2];
+    sketchMove.frame={...base,ox:base.ox+(was.x-now.x)*base.k,oy:base.oy+(was.y-now.y)*base.k};
+  }
+  const view=sketchView(),n=sketchMove.corner||1,wall=next[n-1];
   drawSketchPlot($('#sketchPlot'),view);
-  $('#sketchShapeHint').textContent='Wall '+sketchMove.corner+': '+sketchMetres(wall.metres)+' '+sketchWay(wall.bearing)+' ·'+sketchOutcome(view);
+  $('#sketchShapeHint').textContent='Wall '+n+': '+sketchMetres(wall.metres)+' '+sketchWay(wall.bearing)+' ·'+sketchOutcome(view);
 }
 function endMove(keep=true){
   if(!sketchMove)return;
   const {corner,before}=sketchMove,after=sketch.readings;
   sketchMove=null;sketch.readings=before;
-  if(keep&&Sketch.signature(after)!==Sketch.signature(before))changeSketch('Moved corner '+corner+' by hand',()=>sketch.readings=after);
+  if(keep&&Sketch.signature(after)!==Sketch.signature(before))changeSketch('Moved '+(corner?'corner '+corner:'the start corner')+' by hand',()=>sketch.readings=after);
   else renderSketch();
 }
 function bindSketchPlot(plot){
+  // During a move, positions are read in the frame it began in.
   const spot=e=>{
-    const box=plot.getBoundingClientRect(),f=sketchFrame;
+    const box=plot.getBoundingClientRect(),f=sketchMove?.base||sketchFrame;
     const x=(e.clientX-box.left-1)*f.W/(box.width-2),y=(e.clientY-box.top-1)*f.H/(box.height-2);
     return {x,y,at:{x:(x-f.ox)/f.k,y:(y-f.oy)/f.k}};
   };
   let grip=null;
   plot.onpointerdown=e=>{
     if(!sketchShaping||e.button||grip)return;
+    endMove();
     // Where targets overlap, take the nearest corner.
     const p=spot(e),f=sketchFrame,points=Sketch.vertices(sketch.readings);
     const near=Sketch.corners(sketch.readings).corners.map(i=>({i,d:Math.hypot(points[i].x*f.k+f.ox-p.x,points[i].y*f.k+f.oy-p.y)})).sort((a,b)=>a.d-b.d)[0];
     if(!near||near.d>24)return;
-    e.preventDefault();endMove();
+    e.preventDefault();
     plot.querySelector('[data-corner="'+near.i+'"]')?.focus({preventScroll:true});
     const v=points[near.i];
     grip={id:e.pointerId,dx:v.x-p.at.x,dy:v.y-p.at.y,x:e.clientX,y:e.clientY,moved:false};
@@ -3628,7 +3653,7 @@ function bindSketchPlot(plot){
   // Arrow keys move the corner 20 mm, or 200 mm with Shift. Releasing the key ends the move.
   plot.onkeydown=e=>{
     const way={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],corner=Number(e.target.closest('[data-corner]')?.dataset.corner);
-    if(!way||!corner||grip)return;
+    if(!way||Number.isNaN(corner)||grip)return;
     e.preventDefault();
     if(!sketchMove)startMove(corner);
     const v=Sketch.vertices(sketch.readings)[corner],by=e.shiftKey?.2:.02;
