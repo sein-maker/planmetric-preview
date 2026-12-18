@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en-AU">
 <head>
-<meta charset="utf-8"><meta name="robots" content="noindex"><meta name="planmetric-build" content="99baf2c">
+<meta charset="utf-8"><meta name="robots" content="noindex"><meta name="planmetric-build" content="738f90b">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Calibrate floor plan images, measure lengths and areas, and export annotated plans and measurement reports.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Crect%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22%2310252e%22%2F%3E%3Cpath%20fill%3D%22%2369E2C3%22%20fill-rule%3D%22evenodd%22%20d%3D%22M2%202h32v23H16v9H2V2Zm5%205v8h6v5H7v9h4v-9h18V7H19v9h-5V7H7Z%22%2F%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M21%2029h13v5H21z%22%2F%3E%3C%2Fsvg%3E">
@@ -397,8 +397,22 @@ dialog.sketch h2{margin-bottom:4px}
 .sketchPlot .gapText{fill:var(--danger);font-weight:700}
 .sketchPlot .closing{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:7 5;stroke-linecap:round}
 .sketchPlot .closingText{fill:var(--accent);font-style:italic}
+.sketchPlot .insertAt{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-dasharray:4 3}
 .sketchPlot .north path{fill:var(--muted)}
 .sketchPlot .north text{fill:var(--muted);font-size:11px}
+/* Only a handle blocks touch scrolling, so a swipe elsewhere on the plot still scrolls the dialog. */
+.sketchPlot .corner{cursor:grab;outline:none}
+.sketchPlot .corner.active{cursor:grabbing}
+.sketchPlot .reach{fill:transparent;touch-action:none}
+.sketchPlot .knob{fill:var(--paper);stroke:var(--accent);stroke-width:2.6}
+.sketchPlot .corner:hover .knob,.sketchPlot .corner.active .knob{fill:var(--accent)}
+.sketchPlot .corner:focus-visible .reach{stroke:var(--accent);stroke-width:2;r:13px}
+.sketchShape{display:flex;align-items:center;gap:12px;margin-top:10px}
+.sketchShape .btn{flex:none}
+.sketchShape .btn[hidden]{display:none}
+.sketchShape .btn[aria-pressed=true]{background:var(--accent);border-color:transparent;color:var(--paper)}
+#sketchShapeHint{min-height:2.8em;display:flex;align-items:center;font-size:.86rem;line-height:1.4;color:var(--muted)}
+#sketchShapeHint:empty{display:none}
 #sketchResult{margin-top:10px}
 #sketchResult p{margin:4px 0;line-height:1.5}
 #sketchResult .warn{display:flex;gap:8px;color:var(--danger)}
@@ -411,7 +425,10 @@ dialog.sketch h2{margin-bottom:4px}
 .sketchChecks li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem;line-height:1.45}
 .sketchChecks li .btn{flex:none}
 #sketchList small.adjusted{color:var(--accent);font-weight:600}
-.sketch label:first-child{margin-top:0}
+.sketch label:first-child,.sketch label[for=sketchMetres]{margin-top:0}
+#sketchInsert{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--soft);font-size:.88rem;font-weight:600;line-height:1.4}
+#sketchInsert[hidden]{display:none}
+#sketchInsert .btn{flex:none}
 .compass{display:grid;grid-template-columns:repeat(3,48px);gap:6px}
 .compass button{height:44px;border:1px solid var(--edge);border-radius:10px;font-size:.85rem;font-weight:650;background:var(--paper)}
 .compass button[aria-pressed=true]{background:var(--accent);border-color:transparent;color:var(--paper)}
@@ -427,16 +444,40 @@ dialog .check{display:flex;align-items:flex-start;gap:10px;margin:12px 0 0;paddi
 dialog .check input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--accent)}
 .sketchHead{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
 #sketchList{list-style:none;margin:8px 0 0;padding:0;max-height:240px;overflow:auto}
-#sketchList li{display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+/* The list grows while a direction panel is open, so the whole panel shows with its row. */
+#sketchList:has(.turn){max-height:400px}
+#sketchList li{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:4px 0;border-bottom:1px solid var(--line)}
 #sketchList .n{width:24px;text-align:right;color:var(--muted);font-size:.85rem;flex:none}
-#sketchList input{width:96px;flex:none;padding:6px 8px;text-align:right}
+#sketchList input[data-metres]{width:96px;flex:none;padding:6px 8px;text-align:right}
 #sketchList .value{width:96px;flex:none;padding:6px 9px;text-align:right;font-style:italic}
 #sketchList .closing .n{display:flex;justify-content:flex-end;color:var(--accent)}
 #sketchList .dir{flex:1;min-width:0;font-size:.9rem;display:flex;flex-direction:column}
+#sketchList .notes{display:flex;flex-direction:column}
+#sketchList .way{white-space:nowrap}
+#sketchList [data-turn]{display:inline-flex;align-items:center;gap:2px;min-height:36px;padding:4px 6px;border-radius:8px;font-size:inherit;color:var(--ink)}
+#sketchList [data-turn] svg{color:var(--muted)}
+#sketchList [data-turn]:hover,#sketchList [data-turn][aria-expanded=true],#sketchList [data-insert][aria-pressed=true]{background:var(--soft)}
+#sketchList [data-insert][aria-pressed=true]{color:var(--accent)}
+#sketchList .icon+.icon{margin-left:-6px}
+#sketchList li.inserting{box-shadow:inset 0 2px var(--accent)}
+#sketchList .turn{display:flex;flex:0 0 100%;gap:16px;padding:8px 5px 10px 34px;scroll-margin:90px}
+#sketchList .turn .compass{align-content:start}
+#sketchList .turn .sketchActions{gap:6px;margin:8px 0 0}
+#sketchList .turn .btn{padding-inline:12px}
+#sketchList .turnBearing{flex:1;min-width:0;max-width:190px}
+#sketchList .turnBearing label{margin-top:0}
+#sketchList .turnBearing input{width:100%}
 #sketchList small{color:var(--muted);font-size:.78rem}
 @media(max-width:640px){
   .sketchGrid{grid-template-columns:1fr;gap:16px}
-  #sketchList li{min-height:50px}
+  .sketchShape{flex-direction:column;align-items:flex-start;gap:4px}
+  #sketchList li{min-height:50px;column-gap:6px}
+  #sketchList .n{width:18px}
+  #sketchList input[data-metres]{width:80px}
+  #sketchList [data-turn]{min-height:44px}
+  #sketchList .icon+.icon{margin-left:-8px}
+  #sketchList .turn{padding-left:0;gap:12px}
+  #sketchList .turn .compass{grid-template-columns:repeat(3,44px)}
   .sketch fieldset label{min-height:44px}
 }
 /* Inspection form. Options are toggle chips, like circling a word on the paper form. */
@@ -1012,7 +1053,10 @@ const Sketch = (() => {
   }
   function edit(r,metres,bearing=r.bearing) {
     check(metres,bearing);
-    return {...r,metres,bearing:normal(bearing),entered:{...r.entered}};
+    bearing = normal(bearing);
+    // A direction chosen again is no longer the one set by hand on the sketch.
+    const {turned,...rest} = r;
+    return {...rest,metres,bearing,entered:{...r.entered},...(turned && bearing===r.bearing ? {turned} : {})};
   }
   const edited = r => r.metres!==r.entered.metres || r.bearing!==r.entered.bearing;
 
@@ -1065,6 +1109,92 @@ const Sketch = (() => {
     const outline = points.slice(0,n);
     if(n<3 || crosses(points,true) || !M.simple(outline)) return {...base,closed:true,status:'crossing'};
     return {...base,closed:true,status:'closed',outline,areaM2:M.area(outline),perimeterMetres:M.perimeter(outline)};
+  }
+
+  // Shape by hand. Lasers give lengths, but the angles of an irregular house are often judged by eye. Moving a
+  // corner turns walls and never changes a length. Directions set this way are marked `turned`, not measured.
+  const tidy = b => normal(Math.abs(b-Math.round(b))<1e-9 ? Math.round(b) : b);
+  const from = (a,b) => bearingOf(b.x-a.x,b.y-a.y);
+  const along = (a,bearing,metres) => { const d = step(normal(bearing),metres); return {x:a.x+d.x,y:a.y+d.y}; };
+  // The corner that lies r1 from a and r2 from b, on the given side of the line from a to b.
+  function meet(a,r1,b,r2,side,near) {
+    const dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy);
+    if(d<1e-9 || d>r1+r2+1e-9 || d<Math.abs(r1-r2)-1e-9) return null;
+    const t = (r1*r1-r2*r2+d*d)/(2*d), h = Math.sqrt(Math.max(0,r1*r1-t*t));
+    const at = s => ({x:a.x+(t*dx-s*h*dy)/d,y:a.y+(t*dy+s*h*dx)/d});
+    if(Math.abs(side)>1e-9) return at(Math.sign(side));
+    const p = at(1), q = at(-1), far = c => Math.hypot(c.x-near.x,c.y-near.y);
+    return far(p)<=far(q) ? p : q;
+  }
+  // Corner i ends reading i. An outline that closes, or would close by sharing its gap, is linked: its end
+  // stays where it is. Three linked walls have only one shape.
+  function corners(readings) {
+    const n = readings.length, p = vertices(readings), traced = readings.reduce((s,r)=>s+r.metres,0);
+    const linked = n>2 && Math.hypot(p[n].x,p[n].y)<=Math.max(CLOSE_TOLERANCE_M,traced/CLOSE_LIMIT);
+    return {linked,corners:linked&&n<4?[]:readings.map((r,i)=>i+1).slice(0,linked?n-1:n)};
+  }
+  // Move corner i towards a point. Returns new readings, or null when nothing can move.
+  // - Linked: the wall before the corner turns and the next two follow, so every other corner stays put. The
+  //   last corner works from the other end. A move beyond the reach of the walls stops at the limit.
+  // - Open, at the end: the last two walls fold so the end follows the pointer. Within `reach` metres it
+  //   meets the start exactly.
+  // - Open, at another corner: the wall before it turns and later walls keep their directions.
+  // With `snap`, a turned wall catches the compass points and the direction first entered, else whole tenths.
+  function shape(readings,i,target,{snap=false,reach=0}={}) {
+    const {linked,corners:free} = corners(readings), n = readings.length, p = vertices(readings);
+    if(!free.includes(i)) return null;
+    const L = readings.map(r=>r.metres), way = {};
+    const pull = (b,first) => {
+      if(!snap) return b;
+      const off = c => Math.abs((b-c+540)%360-180);
+      const near = [first,...Object.values(COMPASS)].filter(c=>off(c)<=1.5).sort((x,y)=>off(x)-off(y))[0];
+      return near ?? Math.round(b*10)/10;
+    };
+    if(!linked && i===n && n>1) {
+      const a = p[n-2], old = p[n-1], side = cross(a,p[n],old), r1 = L[n-2], r2 = L[n-1];
+      const lo = Math.abs(r1-r2), hi = r1+r2, gap = Math.hypot(a.x,a.y);
+      let end = target;
+      if(Math.hypot(target.x,target.y)<=reach && gap>=lo && gap<=hi && gap>1e-6) end = p[0];
+      else {
+        const d = Math.hypot(end.x-a.x,end.y-a.y), k = Math.min(hi,Math.max(lo,1e-3,d));
+        if(d<1e-9) return null;
+        end = {x:a.x+(end.x-a.x)*k/d,y:a.y+(end.y-a.y)*k/d};
+      }
+      const mid = meet(a,r1,end,r2,side,old);
+      if(!mid) return null;
+      way[n-2] = from(a,mid); way[n-1] = from(mid,end);
+    } else {
+      // Work forwards from the corner before, or for the last linked corner, backwards from the one after.
+      const back = linked && i===n-1, dir = back?-1:1;
+      const wall = back?i:i-1, pivot = p[i-dir], turn = back?180:0;
+      if(Math.hypot(target.x-pivot.x,target.y-pivot.y)<1e-9) return null;
+      const want = pull(from(pivot,target),normal(readings[wall].entered.bearing+turn));
+      if(!linked) way[wall] = want;
+      else {
+        const next = p[i+dir], stay = p[i+2*dir], r1 = L[back?i-1:i], r2 = L[back?i-2:i+1];
+        const side = cross(p[i],stay,next), was = from(pivot,p[i]), turned = (want-was+540)%360-180;
+        const pose = k => {
+          const b = k===1?want:was+turned*k, corner = along(pivot,b,L[wall]), joint = meet(corner,r1,stay,r2,side,next);
+          return joint && {b,corner,joint};
+        };
+        let best = pose(1);
+        if(!best) {
+          let ok = 0, bad = 1;
+          for(let s=0;s<40;s++){ const k = (ok+bad)/2; if(pose(k)) ok = k; else bad = k; }
+          best = pose(ok);
+        }
+        if(!best) return null;
+        way[wall] = best.b+turn;
+        way[back?i-1:i] = back?from(best.joint,best.corner):from(best.corner,best.joint);
+        way[back?i-2:i+1] = back?from(stay,best.joint):from(best.joint,stay);
+      }
+    }
+    return readings.map((r,j)=>{
+      const b = j in way ? tidy(way[j]) : r.bearing;
+      if(Math.abs(b-r.bearing)<1e-9) return r;
+      const moved = edit(r,r.metres,b);
+      return b===r.entered.bearing ? moved : {...moved,turned:true};
+    });
   }
 
   // Identifies the exact readings a closing adjustment was approved for. Any change voids the approval.
@@ -1184,7 +1314,8 @@ const Sketch = (() => {
     try{
       const readings = raw.readings.map((r,i)=>{
         const clean = reading(r.entered?.metres,r.entered?.bearing,typeof r.id==='string'&&r.id.length<80?r.id:'r'+i);
-        return edited(r) ? edit(clean,r.metres,r.bearing) : clean;
+        const kept = edited(r) ? edit(clean,r.metres,r.bearing) : clean;
+        return r.turned===true && kept.bearing!==kept.entered.bearing ? {...kept,turned:true} : kept;
       });
       // An approved closing adjustment or calculated wall survives only if it names exactly these readings.
       const adjustedFor = raw.adjustedFor===signature(readings) ? raw.adjustedFor : null;
@@ -1194,7 +1325,7 @@ const Sketch = (() => {
   }
 
   return {CLOSE_TOLERANCE_M,CLOSE_LIMIT,MIN_METRES,MAX_METRES,MAX_READINGS,COMPASS,FACES,
-    reading,edit,edited,vertices,analyse,adjust,closingWall,balance,suspects,signature,history,restore,
+    reading,edit,edited,vertices,analyse,corners,shape,adjust,closingWall,balance,suspects,signature,history,restore,
     parseBearing,parseMetres,describe,bearingOf};
 })();
 if(typeof module!=='undefined')module.exports=Sketch;
@@ -3118,6 +3249,13 @@ let sketch=blankSketch();
 let sketchHistory=Sketch.history(),sketchSeen='';
 // Whether "Find likely errors" is open. It closes each time the dialog opens.
 let sketchChecking=false;
+// Ids of the reading whose direction is being changed and the reading the next entry goes before, or null.
+// An id still finds its row after an undo or another change. Both clear each time the dialog opens.
+let sketchTurning=null,sketchInserting=null;
+// Corner handles show while "Adjust corners" is on. sketchMove holds a move in progress: the corner, the readings
+// before it and the frame, which stays still so the corner follows the pointer. sketchFrame is the last one drawn.
+let sketchShaping=false,sketchMove=null,sketchFrame=null;
+const sketchIndex=key=>key==null?-1:sketch.readings.findIndex(r=>r.id===key);
 let sketchTimer=0;
 function storeSketch(){
   if(sketch.readings.length)model.sketch=copy(sketch);else delete model.sketch;
@@ -3166,13 +3304,16 @@ function sketchView(s=sketch){
 }
 // W and H are the plot's displayed size, one unit to a CSS pixel, so a larger plot shows a larger outline
 // while labels and lines keep their size.
-function sketchPlot(view,W=320,H=240){
-  const result=view.shown,pad=34,pts=result.points;
+function fitSketch(pts,W,H){
+  const pad=34;
   const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
   const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
   // Small outlines still fill the view. A single point keeps a 1 m frame.
   const k=Math.min((W-2*pad)/Math.max(maxX-minX,1e-9),(H-2*pad)/Math.max(maxY-minY,1e-9),(W-2*pad));
-  const ox=(W-(maxX-minX)*k)/2-minX*k,oy=(H-(maxY-minY)*k)/2-minY*k;
+  return {k,ox:(W-(maxX-minX)*k)/2-minX*k,oy:(H-(maxY-minY)*k)/2-minY*k};
+}
+function sketchPlot(view,W=320,H=240,{mark=-1,corners=[],active=0,frame}={}){
+  const result=view.shown,pts=result.points,{k,ox,oy}=frame||fitSketch(pts,W,H);
   const at=p=>[pretty(p.x*k+ox,2),pretty(p.y*k+oy,2)];
   const line=p=>p.map(q=>at(q).join(',')).join(' ');
   let svg='<g class="north" transform="translate('+(W-20)+',20)"><path d="M0 -12 5 2 0 -1 -5 2Z"/><text y="14">N</text></g>';
@@ -3200,16 +3341,42 @@ function sketchPlot(view,W=320,H=240){
     const [ex,ey]=at(pts[pts.length-1]),right=ex<W-70,below=sy<=ey;
     svg+='<circle class="end" cx="'+ex+'" cy="'+ey+'" r="5"/><text class="gapText" x="'+(right?ex+10:ex-10)+'" y="'+clamp(ey+(below?18:-10),14,H-6)+'" style="text-anchor:'+(right?'start':'end')+'">'+sketchGap(result.gapMetres)+'</text>';
   }
+  // Ring the corner where the next reading will be inserted.
+  if(mark>=0&&mark<pts.length){const [x,y]=at(pts[mark]);svg+='<circle class="insertAt" cx="'+x+'" cy="'+y+'" r="11"/>'}
+  // The clear ring is the touch target. Each handle also takes the arrow keys.
+  for(const i of corners){
+    const [x,y]=at(pts[i]);
+    svg+='<g class="corner'+(i===active?' active':'')+'" data-corner="'+i+'" tabindex="0" role="button" aria-label="Corner '+i+'. Move with the arrow keys"><circle class="reach" cx="'+x+'" cy="'+y+'" r="22"/><circle class="knob" cx="'+x+'" cy="'+y+'" r="7"/></g>';
+  }
   return svg;
 }
 // The row keeps the reading as measured. An approved adjustment appears beneath it, never in its place.
-const sketchDirectionText=(r,change)=>'m '+esc(Sketch.describe(r.bearing))+
-  (Sketch.edited(r)?'<small>Entered '+sketchMetres(r.entered.metres)+(r.entered.bearing===r.bearing?'':' '+esc(sketchWay(r.entered.bearing)))+'</small>':'')+
+// Say which directions came from moving corners, because the area depends on them.
+function sketchHandText(readings){
+  const walls=readings.flatMap((r,i)=>r.turned?[i+1]:[]),last=walls.pop();
+  if(!last)return '';
+  return 'The direction'+(walls.length?'s of walls '+walls.join(', ')+' and ':' of wall ')+last+(walls.length?' were':' was')+' set by hand on the sketch, not measured. Measure a diagonal to confirm the shape and area.';
+}
+const sketchNotes=(r,change)=>
+  (Sketch.edited(r)?'<small>Entered '+sketchMetres(r.entered.metres)+(r.entered.bearing===r.bearing?'':' '+esc(sketchWay(r.entered.bearing)))+'</small>':'')+(r.turned?'<small>Direction set by hand</small>':'')+
   (change==null?'':'<small class="adjusted">Adjusted '+sketchMetres(r.metres+change)+', '+sketchChange(change)+'</small>');
-const sketchRow=(r,i,change)=>'<li data-id="'+esc(r.id)+'"><span class="n">'+(i+1)+'</span>'+
-  '<input aria-label="Reading '+(i+1)+' distance in metres" inputmode="decimal" autocomplete="off" value="'+pretty(r.metres,4)+'">'+
-  '<span class="dir">'+sketchDirectionText(r,change)+'</span>'+
-  '<button type="button" class="plain icon" data-remove aria-label="Remove reading '+(i+1)+'" title="Remove reading">'+ic('trash',18)+'</button></li>';
+const compassButtons=current=>['NW','N','NE','W',null,'E','SW','S','SE'].map(d=>d
+  ?'<button type="button" data-key="'+d+'" data-bearing="'+Sketch.COMPASS[d]+'" aria-pressed="'+(Sketch.COMPASS[d]===current)+'" aria-label="'+Sketch.describe(Sketch.COMPASS[d])+'">'+d+'</button>'
+  :'<span aria-hidden="true">'+ic('target',18)+'</span>').join('');
+// Opens beneath its row. A compass direction applies at once. A typed bearing applies with Set or Enter.
+const sketchTurnPanel=(r,i)=>'<div class="turn" id="sketchTurn"><div class="compass" role="group" aria-label="New direction for reading '+(i+1)+'">'+compassButtons(r.bearing)+'</div>'+
+  '<div class="turnBearing"><label for="sketchTurnBearing">Bearing (°)</label>'+
+  '<input id="sketchTurnBearing" inputmode="decimal" autocomplete="off" placeholder="0–360" value="'+(Object.values(Sketch.COMPASS).includes(r.bearing)?'':pretty(r.bearing,4))+'">'+
+  '<div class="sketchActions"><button type="button" class="btn" data-turnset>Set</button><button type="button" class="btn" data-turncancel>Cancel</button></div></div></div>';
+// The direction button stays outside the notes, which are redrawn in place when a distance is corrected, so a
+// click that also commits a distance still reaches it.
+const sketchRow=(r,i,change,{turning=false,inserting=false}={})=>'<li data-id="'+esc(r.id)+'"'+(inserting?' class="inserting"':'')+'><span class="n">'+(i+1)+'</span>'+
+  '<input data-metres aria-label="Reading '+(i+1)+' distance in metres" inputmode="decimal" autocomplete="off" value="'+pretty(r.metres,4)+'">'+
+  '<span class="dir"><span class="way">m <button type="button" class="plain" data-turn aria-expanded="'+turning+'"'+(turning?' aria-controls="sketchTurn"':'')+
+  ' aria-label="Reading '+(i+1)+' direction, '+esc(Sketch.describe(r.bearing))+'. Change" title="Change direction">'+esc(Sketch.describe(r.bearing))+ic('down',16)+'</button></span>'+
+  '<span class="notes">'+sketchNotes(r,change)+'</span></span>'+
+  '<button type="button" class="plain icon" data-insert aria-pressed="'+inserting+'" aria-label="Insert a reading before reading '+(i+1)+'" title="Insert a reading before this one">'+ic('plus',18)+'</button>'+
+  '<button type="button" class="plain icon" data-remove aria-label="Remove reading '+(i+1)+'" title="Remove reading">'+ic('trash',18)+'</button>'+(turning?sketchTurnPanel(r,i):'')+'</li>';
 // An approved calculated wall follows the readings. It has no distance field, because nothing was measured.
 const sketchWallRow=w=>'<li class="closing"><span class="n" aria-hidden="true">'+ic('length',16)+'</span><span class="value">'+pretty(w.metres,4)+'</span>'+
   '<span class="dir">m '+esc(Sketch.describe(w.bearing))+'<small class="adjusted">Calculated wall, not measured</small></span>'+
@@ -3244,7 +3411,7 @@ function sketchSheet(s,{title,date}){
   else if(raw.status==='closed'){const closing=(raw.gapMetres*1000).toFixed(1);state=closing==='0.0'?'The readings close exactly.':'The readings close within '+closing+' mm (tolerance '+Sketch.CLOSE_TOLERANCE_M*1000+' mm).'}
   else if(raw.status==='crossing')state='The outline crosses or doubles back on itself, so area is withheld.';
   else state=sketchGapText(raw)+'. Area is withheld until the outline closes.';
-  const note=(r,change)=>(Sketch.edited(r)?'<small>Entered '+sketchMetres(r.entered.metres)+(r.entered.bearing===r.bearing?'':' '+esc(sketchWay(r.entered.bearing)))+'</small>':'')+
+  const note=(r,change)=>(Sketch.edited(r)?'<small>Entered '+sketchMetres(r.entered.metres)+(r.entered.bearing===r.bearing?'':' '+esc(sketchWay(r.entered.bearing)))+'</small>':'')+(r.turned?'<small>Direction set by hand, not measured</small>':'')+
     (change==null?'':'<small>Adjusted '+sketchMetres(r.metres+change)+', '+sketchChange(change)+'</small>');
   const rows=s.readings.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(Sketch.describe(r.bearing))+note(r,view.changes?.[i])+'</td><td>'+sketchMetres(r.metres)+'</td></tr>').join('')+
     (view.walled?'<tr class="closing"><td>'+(s.readings.length+1)+'</td><td>'+esc(Sketch.describe(view.wall.bearing))+'<small>Calculated wall, not measured</small></td><td>'+sketchMetres(view.wall.metres)+'</td></tr>':'');
@@ -3255,11 +3422,11 @@ function sketchSheet(s,{title,date}){
   return '<section class="sheet sketchSheet"><div class="cap row">PlanMetric &nbsp; / &nbsp; Laser sketch<div class="spacer"></div>'+esc(date)+'</div><h1>'+esc(title)+'</h1><h2>Laser sketch · '+label+'</h2>'+
     '<div class="small">Readings along '+(s.face==='internal'?'the inside wall faces':'the outside of external walls')+' &nbsp;·&nbsp; '+raw.readings+' reading'+(raw.readings===1?'':'s')+' in metres &nbsp;·&nbsp; Bearings clockwise from north</div>'+
     '<svg class="sketchPlot" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(aria)+'">'+sketchPlot(view,W,H)+'</svg>'+
-    '<p>'+esc(state)+'</p><table class="sketchTable"><thead><tr><th>Wall</th><th>Direction</th><th>Length</th></tr></thead><tbody>'+rows+'</tbody><tfoot>'+totals+'</tfoot></table>'+
+    '<p>'+esc(state)+'</p>'+(sketchHandText(s.readings)?'<p>'+sketchHandText(s.readings)+'</p>':'')+'<table class="sketchTable"><thead><tr><th>Wall</th><th>Direction</th><th>Length</th></tr></thead><tbody>'+rows+'</tbody><tfoot>'+totals+'</tfoot></table>'+
     '<p>'+esc(sketchScope(s.face))+' The sketch is drawn from the readings alone, independent of the plan image and its scale. Totals use unrounded values.</p></section>';
 }
 function sketchSummary(view){
-  const {raw,fit}=view,result=view.shown,scope=sketchScope(sketch.face);
+  const {raw,fit}=view,result=view.shown,hand=sketchHandText(sketch.readings),scope=sketchScope(sketch.face)+(hand?' '+hand:'');
   if(raw.status==='empty')return '<p>Start at any corner. Type a wall length, then tap its direction to add it. Work around the room until you return to the start. For an angled wall, enter a bearing and select Add reading.</p>';
   if(view.adjusted)return '<div class="total">'+fix(result.areaM2)+' <small>m²</small></div><p>Perimeter '+fix(result.perimeterMetres)+' m · '+result.readings+' readings · <b>adjusted to close</b></p>'+
     '<p>The '+sketchGap(raw.gapMetres)+' gap ('+sketchRatio(raw)+' of the length entered) is shared between the walls in proportion to their length. Directions stay as entered. The largest change is '+sketchMm(fit.largestChange)+'.</p>'+
@@ -3289,23 +3456,39 @@ function drawSketchPlot(plot,view){
   const box=plot.getBoundingClientRect(),shown=box.width>100&&box.height>60;
   const W=shown?Math.round(box.width)-2:320,H=shown?Math.round(box.height)-2:240;
   plot.setAttribute('viewBox','0 0 '+W+' '+H);
-  plot.innerHTML=sketchPlot(view,W,H);
+  // Redrawing replaces the handles, so the one in use takes focus again.
+  const held=document.activeElement?.closest?.('#sketchPlot [data-corner]')?.dataset.corner;
+  sketchFrame=sketchMove?.frame||{...fitSketch(view.shown.points,W,H),W,H};
+  plot.innerHTML=sketchPlot(view,W,H,{mark:sketchIndex(sketchInserting),frame:sketchFrame,active:sketchMove?.corner,
+    corners:sketchShaping?Sketch.corners(sketch.readings).corners:[]});
+  if(held)plot.querySelector('[data-corner="'+held+'"]')?.focus({preventScroll:true});
 }
 // Rebuild the readings list only when rows are added or removed, so editing a row keeps keyboard focus.
 function renderSketch(list=true){
   const view=sketchView(),raw=view.raw,plot=$('#sketchPlot');
   if(!plot)return view;
+  // A removed reading ends the change or insertion that named it.
+  const target=sketchIndex(sketchInserting);
+  if(target<0)sketchInserting=null;
+  if(sketchIndex(sketchTurning)<0)sketchTurning=null;
+  $('#sketchInsert').hidden=target<0;
+  $('#sketchInsertText').textContent=target<0?'':'Inserting before '+sketchReadingText(sketch.readings[target],target);
+  $('#sketchAdd span').textContent=target<0?'Add reading':'Insert reading';
   drawSketchPlot(plot,view);
   plot.setAttribute('aria-label',raw.status==='empty'?'Empty sketch':'Sketch of '+raw.readings+' walls, '+
     (view.adjusted?'closed by adjusting lengths':view.walled?'closed by a calculated wall':raw.status==='closed'?'closed':raw.status==='open'?'open by '+sketchGap(raw.gapMetres):'crossing itself'));
   $('#sketchResult').innerHTML=sketchSummary(view);
   $('#sketchCount').textContent=sketch.readings.length?String(sketch.readings.length):'';
-  if(list)$('#sketchList').innerHTML=sketch.readings.map((r,i)=>sketchRow(r,i,view.changes?.[i])).join('')+(view.walled?sketchWallRow(view.wall):'');
+  if(list)$('#sketchList').innerHTML=sketch.readings.map((r,i)=>sketchRow(r,i,view.changes?.[i],{turning:r.id===sketchTurning,inserting:r.id===sketchInserting})).join('')+(view.walled?sketchWallRow(view.wall):'');
   else{
-    $$('#sketchList li[data-id]').forEach((li,i)=>{if(sketch.readings[i])li.querySelector('.dir').innerHTML=sketchDirectionText(sketch.readings[i],view.changes?.[i])});
+    $$('#sketchList li[data-id]').forEach((li,i)=>{if(sketch.readings[i])li.querySelector('.notes').innerHTML=sketchNotes(sketch.readings[i],view.changes?.[i])});
     // Correcting a reading in place withdraws the calculated wall, so its row goes too.
     if(!view.walled)$('#sketchList li.closing')?.remove();
   }
+  if(sketch.readings.length<2)sketchShaping=false;
+  $('#sketchShape').hidden=sketch.readings.length<2;
+  $('#sketchShape').setAttribute('aria-pressed',String(sketchShaping));
+  $('#sketchShapeHint').textContent=sketchShapeHint();
   $('#sketchClear').disabled=!sketch.readings.length;
   $$('[name=sketchFace]').forEach(el=>el.checked=el.value===sketch.face);
   for(const back of [true,false]){
@@ -3361,22 +3544,114 @@ function correctReading(input){
   if(metres!==r.metres)changeSketch('Changed reading '+(index+1)+' from '+sketchMetres(r.metres)+' to '+sketchMetres(metres),()=>sketch.readings[index]=Sketch.edit(r,metres),false);
   input.value=pretty(metres,4);
 }
+const sketchRowPart=(key,part)=>$$('#sketchList li[data-id]').find(li=>li.dataset.id===key)?.querySelector(part);
+// Open or close the direction panel beneath a row. Focus moves into the panel and back to the row's button.
+function turnReading(key){
+  const was=sketchTurning;
+  sketchTurning=key;renderSketch();
+  const panel=$('#sketchTurn');
+  if(!panel){sketchRowPart(was,'[data-turn]')?.focus();return}
+  (panel.querySelector('[aria-pressed=true]')||$('#sketchTurnBearing')).focus();
+  panel.scrollIntoView({block:'nearest'});
+}
+function setDirection(bearing){
+  const key=sketchTurning,index=sketchIndex(key),r=sketch.readings[index];
+  if(!r)return;
+  if(bearing==null){$('#sketchError').textContent='Choose a direction or enter a bearing from 0 to 360°.';$('#sketchTurnBearing').focus();return}
+  sketchTurning=null;$('#sketchError').textContent='';
+  if(bearing===r.bearing)renderSketch();
+  else changeSketch('Changed reading '+(index+1)+' from '+Sketch.describe(r.bearing)+' to '+Sketch.describe(bearing),()=>sketch.readings[index]=Sketch.edit(r,r.metres,bearing));
+  sketchRowPart(key,'[data-turn]')?.focus();
+}
+// The entry controls add the next reading before the chosen row instead of at the end, once.
+function insertBefore(key){
+  const was=sketchInserting;
+  sketchInserting=key;renderSketch();
+  (key==null?sketchRowPart(was,'[data-insert]'):$('#sketchMetres'))?.focus();
+}
+function sketchShapeHint(){
+  if(!sketchShaping)return '';
+  const {linked,corners}=Sketch.corners(sketch.readings);
+  return !corners.length?'Three walls of fixed length have only one shape.'
+    :linked?'Drag a corner to turn the walls beside it. Lengths stay as entered and the outline stays closed.'
+    :'Drag a corner to turn the wall before it, or drag the end onto the start. Lengths stay as entered.';
+}
+// Corner moves, by pointer or arrow keys. The plot follows live. The whole move becomes one change when it
+// ends, so it takes one undo step, and Esc puts the corner back.
+function startMove(corner){
+  sketchMove={corner,before:sketch.readings,frame:sketchFrame};
+}
+function moveCorner(readings,target,options){
+  const next=Sketch.shape(readings,sketchMove.corner,target,options);
+  if(!next)return;
+  sketch.readings=next;
+  const view=sketchView(),wall=next[sketchMove.corner-1];
+  drawSketchPlot($('#sketchPlot'),view);
+  $('#sketchShapeHint').textContent='Wall '+sketchMove.corner+': '+sketchMetres(wall.metres)+' '+sketchWay(wall.bearing)+' ·'+sketchOutcome(view);
+}
+function endMove(keep=true){
+  if(!sketchMove)return;
+  const {corner,before}=sketchMove,after=sketch.readings;
+  sketchMove=null;sketch.readings=before;
+  if(keep&&Sketch.signature(after)!==Sketch.signature(before))changeSketch('Moved corner '+corner+' by hand',()=>sketch.readings=after);
+  else renderSketch();
+}
+function bindSketchPlot(plot){
+  const spot=e=>{
+    const box=plot.getBoundingClientRect(),f=sketchFrame;
+    const x=(e.clientX-box.left-1)*f.W/(box.width-2),y=(e.clientY-box.top-1)*f.H/(box.height-2);
+    return {x,y,at:{x:(x-f.ox)/f.k,y:(y-f.oy)/f.k}};
+  };
+  let grip=null;
+  plot.onpointerdown=e=>{
+    if(!sketchShaping||e.button||grip)return;
+    // Where targets overlap, take the nearest corner.
+    const p=spot(e),f=sketchFrame,points=Sketch.vertices(sketch.readings);
+    const near=Sketch.corners(sketch.readings).corners.map(i=>({i,d:Math.hypot(points[i].x*f.k+f.ox-p.x,points[i].y*f.k+f.oy-p.y)})).sort((a,b)=>a.d-b.d)[0];
+    if(!near||near.d>24)return;
+    e.preventDefault();endMove();
+    plot.querySelector('[data-corner="'+near.i+'"]')?.focus({preventScroll:true});
+    const v=points[near.i];
+    grip={id:e.pointerId,dx:v.x-p.at.x,dy:v.y-p.at.y,x:e.clientX,y:e.clientY,moved:false};
+    startMove(near.i);plot.setPointerCapture(e.pointerId);
+  };
+  plot.onpointermove=e=>{
+    if(!grip||e.pointerId!==grip.id||!sketchMove)return;
+    // A tap is not a move.
+    if(!grip.moved&&Math.hypot(e.clientX-grip.x,e.clientY-grip.y)<3)return;
+    grip.moved=true;
+    const p=spot(e).at;
+    moveCorner(sketchMove.before,{x:p.x+grip.dx,y:p.y+grip.dy},{snap:true,reach:14/sketchFrame.k});
+  };
+  plot.onpointerup=e=>{if(grip?.id===e.pointerId){grip=null;endMove()}};
+  plot.onpointercancel=e=>{if(grip?.id===e.pointerId){grip=null;endMove(false)}};
+  // Arrow keys move the corner 20 mm, or 200 mm with Shift. Releasing the key ends the move.
+  plot.onkeydown=e=>{
+    const way={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],corner=Number(e.target.closest('[data-corner]')?.dataset.corner);
+    if(!way||!corner||grip)return;
+    e.preventDefault();
+    if(!sketchMove)startMove(corner);
+    const v=Sketch.vertices(sketch.readings)[corner],by=e.shiftKey?.2:.02;
+    moveCorner(sketch.readings,{x:v.x+way[0]*by,y:v.y+way[1]*by},{reach:by*.6});
+  };
+  plot.onkeyup=e=>{if(!grip&&e.key.startsWith('Arrow'))endMove()};
+}
 function sketchDialog(){
-  const directions=['NW','N','NE','W',null,'E','SW','S','SE'];
   // Closing adds one plan undo step, taken from the project as it was when the dialog opened.
   const before=copy(model),owner=model;
   sketch=model.sketch?copy(model.sketch):blankSketch();
   if(JSON.stringify(model.sketch||null)!==sketchSeen)sketchHistory=Sketch.history();
-  sketchChecking=false;
+  sketchChecking=false;sketchTurning=null;sketchInserting=null;sketchShaping=false;sketchMove=null;
   dialog('Laser sketch',
     '<p class="small">Saved with this project as you go. Report · PDF / HTML prints the sketch after the inspection form.</p>'+
-    '<div class="sketchGrid"><div><svg id="sketchPlot" class="sketchPlot" viewBox="0 0 320 240" role="img"></svg><div id="sketchResult"></div></div>'+
-    '<div><label for="sketchMetres">Distance (m)</label><input id="sketchMetres" inputmode="decimal" autocomplete="off" placeholder="e.g. 4.215">'+
+    '<div class="sketchGrid"><div><svg id="sketchPlot" class="sketchPlot" viewBox="0 0 320 240" role="group"></svg>'+
+    '<div class="sketchShape"><button type="button" class="btn" id="sketchShape" aria-pressed="false" hidden>'+ic('hand',18)+'Adjust corners</button><span id="sketchShapeHint"></span></div><div id="sketchResult"></div></div>'+
+    '<div><div id="sketchInsert" hidden><span id="sketchInsertText"></span><button type="button" class="btn" id="sketchInsertCancel">Cancel</button></div>'+
+    '<label for="sketchMetres">Distance (m)</label><input id="sketchMetres" aria-describedby="sketchInsertText" inputmode="decimal" autocomplete="off" placeholder="e.g. 4.215">'+
     '<label id="sketchDirection">Direction</label><span class="srOnly" id="sketchTapHint">With a distance entered, choosing a direction adds the reading.</span>'+
-    '<div class="compass" role="group" aria-labelledby="sketchDirection" aria-describedby="sketchTapHint">'+
-    directions.map(d=>d?'<button type="button" data-key="'+d+'" data-bearing="'+Sketch.COMPASS[d]+'" aria-pressed="false" aria-label="'+Sketch.describe(Sketch.COMPASS[d])+'">'+d+'</button>':'<span aria-hidden="true">'+ic('target',18)+'</span>').join('')+'</div>'+
+    '<div class="compass" id="sketchCompass" role="group" aria-labelledby="sketchDirection" aria-describedby="sketchTapHint">'+compassButtons(null)+'</div>'+
     '<label for="sketchBearing">Bearing (° clockwise from north)</label><input id="sketchBearing" inputmode="decimal" autocomplete="off" placeholder="0–360">'+
-    '<button class="btn primary" id="sketchAdd">'+ic('plus',18)+'Add reading</button>'+
+    '<button class="btn primary" id="sketchAdd">'+ic('plus',18)+'<span>Add reading</span></button>'+
     '<div class="sketchUndo"><p id="sketchNotice" role="status"></p>'+
     '<button type="button" class="plain icon" id="sketchUndo">'+ic('undo',20)+'</button><button type="button" class="plain icon" id="sketchRedo">'+ic('redo',20)+'</button></div>'+
     '<fieldset><legend>Readings taken along</legend>'+
@@ -3390,7 +3665,7 @@ function sketchDialog(){
   const metresField=$('#sketchMetres'),bearingField=$('#sketchBearing');
   const pressCompass=()=>{
     const b=Sketch.parseBearing(bearingField.value);
-    $$('.compass button').forEach(el=>el.setAttribute('aria-pressed',String(b!=null&&Number(el.dataset.bearing)===b)));
+    $$('#sketchCompass button').forEach(el=>el.setAttribute('aria-pressed',String(b!=null&&Number(el.dataset.bearing)===b)));
   };
   // A problem with a new reading shows beside the entry controls, where a phone user is looking.
   // It clears as soon as either field is edited.
@@ -3400,14 +3675,15 @@ function sketchDialog(){
   const addReading=()=>{
     const metres=Sketch.parseMetres(metresField.value),bearing=Sketch.parseBearing(bearingField.value);
     if(metres==null){problem('Enter a distance from 0.01 to 1000 m.');metresField.focus();return}
-    if(bearing==null){problem('Choose a direction or enter a bearing from 0 to 360°.');(bearingField.value?bearingField:$('.compass button')).focus();return}
+    if(bearing==null){problem('Choose a direction or enter a bearing from 0 to 360°.');(bearingField.value?bearingField:$('#sketchCompass button')).focus();return}
     if(sketch.readings.length>=Sketch.MAX_READINGS){problem('A sketch holds up to '+Sketch.MAX_READINGS+' readings.');return}
-    const r=Sketch.reading(metres,bearing,id());
-    changeSketch('Added '+sketchReadingText(r,sketch.readings.length),()=>sketch.readings.push(r));
+    const r=Sketch.reading(metres,bearing,id()),target=sketchIndex(sketchInserting),at=target<0?sketch.readings.length:target;
+    sketchInserting=null;
+    changeSketch((target<0?'Added ':'Inserted ')+sketchReadingText(r,at),()=>sketch.readings.splice(at,0,r));
     metresField.value='';metresField.focus();
   };
   // With a distance entered, a direction adds the reading at once. Otherwise it is kept for the next distance.
-  $$('.compass button').forEach(el=>el.onclick=()=>{
+  $$('#sketchCompass button').forEach(el=>el.onclick=()=>{
     bearingField.value=el.dataset.key;pressCompass();
     metresField.value.trim()?addReading():metresField.focus();
   });
@@ -3416,8 +3692,13 @@ function sketchDialog(){
     changeSketch('Changed readings to '+(el.value==='internal'?'inside wall faces':'outside of external walls'),()=>sketch.face=el.value,false));
   const list=$('#sketchList');
   // Enter confirms a correction in place instead of submitting a new reading.
-  list.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();correctReading(e.target)}};
-  list.onchange=e=>{if(e.target.matches('input'))correctReading(e.target)};
+  list.onkeydown=e=>{
+    if(e.key!=='Enter'||!e.target.matches('input'))return;
+    e.preventDefault();
+    e.target.matches('[data-metres]')?correctReading(e.target):setDirection(Sketch.parseBearing(e.target.value));
+  };
+  list.onchange=e=>{if(e.target.matches('[data-metres]'))correctReading(e.target)};
+  $('#sketchInsertCancel').onclick=()=>insertBefore(null);
   // Removing the calculated wall withdraws the approval. Focus moves to the offer to add it again.
   const removeWall=()=>{
     changeSketch('Removed the calculated wall',()=>sketch.closingWallFor=null);
@@ -3425,6 +3706,12 @@ function sketchDialog(){
   };
   list.onclick=e=>{
     if(e.target.closest('[data-unwall]')){removeWall();return}
+    const key=e.target.closest('li')?.dataset.id,way=e.target.closest('#sketchTurn [data-bearing]');
+    if(way){setDirection(Number(way.dataset.bearing));return}
+    if(e.target.closest('[data-turnset]')){setDirection(Sketch.parseBearing($('#sketchTurnBearing').value));return}
+    if(e.target.closest('[data-turncancel]')){turnReading(null);return}
+    if(e.target.closest('[data-turn]')){turnReading(key===sketchTurning?null:key);return}
+    if(e.target.closest('[data-insert]')){insertBefore(key===sketchInserting?null:key);return}
     const button=e.target.closest('[data-remove]');
     if(!button)return;
     const index=sketch.readings.findIndex(r=>r.id===button.closest('li').dataset.id);
@@ -3467,12 +3754,26 @@ function sketchDialog(){
   const form=modal.querySelector('form');
   // Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. A field holding text keeps its own text undo.
   form.onkeydown=e=>{
+    // Escape first leaves the direction panel or the insertion. The next one closes the dialog.
+    if(e.key==='Escape'&&(sketchTurning??sketchInserting)!=null){
+      e.preventDefault();e.stopPropagation();
+      sketchTurning!=null?turnReading(null):insertBefore(null);
+      return;
+    }
+    if(e.key==='Escape'&&(sketchMove||sketchShaping)){
+      e.preventDefault();e.stopPropagation();
+      if(sketchMove)endMove(false);
+      else{sketchShaping=false;renderSketch(false);$('#sketchShape').focus()}
+      return;
+    }
     const k=e.key.toLowerCase();
     if(!(e.ctrlKey||e.metaKey)||e.altKey||(k!=='z'&&k!=='y'))return;
     if(e.target.matches('input:not([type=radio])')&&e.target.value)return;
     e.preventDefault();stepSketch(k==='z'&&!e.shiftKey);
   };
   form.onsubmit=e=>{e.preventDefault();addReading()};
+  bindSketchPlot($('#sketchPlot'));
+  $('#sketchShape').onclick=()=>{endMove();sketchShaping=!sketchShaping;renderSketch(false)};
   renderSketch();
   // Redraw the plot when the window or dialog changes its size. Another dialog replaces the plot and ends this.
   const plot=$('#sketchPlot'),observer=new ResizeObserver(()=>plot.isConnected?drawSketchPlot(plot,sketchView()):observer.disconnect());
@@ -3481,6 +3782,7 @@ function sketchDialog(){
   modal.addEventListener('close',()=>{
     // Another project may have opened in the meantime. Then there is nothing to keep.
     if(model!==owner)return;
+    if(sketchMove){sketch.readings=sketchMove.before;sketchMove=null}
     clearTimeout(sketchTimer);
     sketchSeen=JSON.stringify(model.sketch||null);
     if(sketchSeen===JSON.stringify(before.sketch||null)){save();return}
